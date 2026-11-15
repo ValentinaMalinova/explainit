@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ExplainIt Лаборатория — 18 интерактивни научни експеримента за космос, физика, природа и технологии.">
+  <meta name="theme-color" content="#10130f">
+  <title>Лаборатория — ExplainIt</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="lab.css">
+  <script src="lab.js" defer></script>
+</head>
+<body class="lab-hub-body">
+  <header class="header lab-hub-header">
+    <a class="brand" href="index.html#home" aria-label="ExplainIt — начало"><span class="logo">E</span><span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span></a>
+    <nav class="lab-hub-nav" aria-label="Навигация"><a href="index.html#ask">Попитай AI</a><a class="nav-lab-active" href="lab.html" aria-current="page">Лаборатория</a><a href="index.html#discover">Начало ↗</a><button type="button" id="labThemeButton" class="theme-button" aria-label="Смени темата">☾</button></nav>
+  </header>
+
+  <main class="wrap lab-hub-main">
+    <section class="hub-hero" aria-labelledby="hub-title">
+      <div class="hub-hero-copy">
+        <p class="eyebrow"><span class="hub-dot"></span> EXPLAINIT / ИНТЕРАКТИВНА ЛАБОРАТОРИЯ</p>
+        <h1 id="hub-title">Не само чети.<br><span class="accent">Експериментирай.</span></h1>
+        <p>Промени настройките, наблюдавай какво се случва и открий науката сам. От космоса до ДНК — тук ти управляваш експеримента.</p>
+        <a class="hub-primary-link" href="#experiments">Разгледай експериментите <span aria-hidden="true">↘</span></a>
+        <div class="hub-stat-row"><span><strong>18</strong> интерактивни опита</span><span class="hub-stat-sep"></span><span><strong>6</strong> научни направления</span><span class="hub-stat-sep"></span><span>Без регистрация</span></div>
+      </div>
+      <div class="hub-art" aria-hidden="true"><div class="hub-art-grid"></div><div class="hub-orbit hub-orbit-a"></div><div class="hub-orbit hub-orbit-b"></div><div class="hub-art-core">✳</div><div class="hub-art-float hub-float-1">◉ <span>НАБЛЮДАВАЙ</span></div><div class="hub-art-float hub-float-2">↗ <span>ПРОМЕНЯЙ</span></div><div class="hub-art-corner">LAB<br>18/18</div></div>
+    </section>
+
+    <section class="hub-catalog" id="experiments" aria-labelledby="catalog-title">
+      <div class="hub-section-head"><div><p class="eyebrow">НАМЕРИ СВОЯ ЕКСПЕРИМЕНТ</p><h2 id="catalog-title">Избери какво да <span class="accent">изследваш.</span></h2></div><div class="hub-progress" id="hubProgress" aria-live="polite">0 / 18 разгледани</div></div>
+      <div class="hub-toolbar"><div class="hub-filters" id="labFilters" role="group" aria-label="Филтрирай по категория"><button type="button" class="hub-filter active" data-filter="all" aria-pressed="true">Всички <span>18</span></button><button type="button" class="hub-filter" data-filter="Космос" aria-pressed="false">Космос</button><button type="button" class="hub-filter" data-filter="Земя" aria-pressed="false">Земя</button><button type="button" class="hub-filter" data-filter="Физика" aria-pressed="false">Физика</button><button type="button" class="hub-filter" data-filter="Биология" aria-pressed="false">Биология</button><button type="button" class="hub-filter" data-filter="Технологии" aria-pressed="false">Технологии</button><button type="button" class="hub-filter" data-filter="Математика" aria-pressed="false">Математика</button></div><label class="hub-search"><span aria-hidden="true">⌕</span><span class="sr-only">Търси експеримент</span><input id="labSearch" type="search" placeholder="Потърси експеримент..." autocomplete="off"></label></div>
+      <div class="hub-result-line" id="resultCount" aria-live="polite">Показани са 18 експеримента</div>
+      <div class="hub-card-grid" id="labCards"></div>
+      <p class="hub-empty" id="labEmpty" hidden>Няма намерени експерименти. Опитай друга дума или категория.</p>
+    </section>
+
+    <section id="workspace" class="hub-workspace" hidden aria-labelledby="workspaceTitle">
+      <div class="workspace-heading"><div><p class="eyebrow"><span class="hub-dot"></span> ЕКСПЕРИМЕНТ <span id="workspaceIndex"></span> / 18</p><h2 id="workspaceTitle">Експеримент</h2><p id="workspaceDesc"></p></div><button class="hub-close" type="button" id="closeWorkspace" aria-label="Затвори експеримента">✕ <span>Затвори</span></button></div>
+      <div class="workspace-grid">
+        <div class="workspace-scene"><div class="workspace-scene-head"><span><i class="hub-live-dot"></i> ЖИВА СИМУЛАЦИЯ</span><span id="sceneState">ГОТОВА ЗА ОПИТ</span></div><canvas id="labCanvas" width="760" height="400" role="img" aria-label="Визуализация на експеримента">Този експеримент използва интерактивна визуализация.</canvas><div class="workspace-observation"><span class="workspace-observation-icon">✦</span><div><small>КАКВО НАБЛЮДАВАШ?</small><p id="labObservation" aria-live="polite"></p></div></div></div>
+        <aside class="workspace-controls"><p class="eyebrow">ТВОЯТА КОНЗОЛА</p><h3>Промени условията.</h3><div id="labControlFields"></div><div id="labReadout" class="hub-readout" aria-live="polite"></div><div class="workspace-actions"><button class="button primary" id="labAction" type="button">Пусни симулацията ▶</button><button class="hub-reset" id="labReset" type="button">↻ Нулирай</button></div><div class="workspace-tip"><strong>✳ Знаеше ли?</strong><p id="labFact"></p></div></aside>
+      </div>
+      <div class="workspace-bottom"><div><span>МИСИЯ ЗА ЛЮБОПИТНИ</span><p id="labChallenge"></p></div><a href="#experiments" id="backToExperiments">Към всички опити ↑</a></div>
+    </section>
+
+    <section class="hub-closing"><div><p class="eyebrow">ОЩЕ ЛЮБОПИТНИ ВЪПРОСИ?</p><h2>Науката започва с <span class="accent">„Ами ако…?“</span></h2><p>Ако нещо те заинтригува, можеш да го попиташ и в ExplainIt.</p></div><a href="index.html#ask" class="button primary">Попитай AI ↗</a></section>
+  </main>
+  <footer class="footer wrap"><a class="brand" href="index.html#home"><span class="logo">E</span><span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span></a><p>Нови открития започват с малък експеримент.</p><small>© <span id="labYear"></span> ExplainIt · Учебен проект</small></footer>
+</body>
+</html>
