@@ -1,10 +1,13 @@
 {
   "name": "explainit",
-  "version": "1.2.2",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "ExplainIt — образователен сайт с AI обяснения",
   "engines": {
     "node": ">=18"
+  },
+  "scripts": {
+    "test": "node tests/engine.test.js"
   }
 }

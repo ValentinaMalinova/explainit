@@ -62,23 +62,7 @@
   $('#year').textContent = new Date().getFullYear();
   $(`#${topic}Controls`).hidden = false;
 
-  // Shared theme controls.
-  const themeButton = $('#themeButton');
-  try {
-    if (localStorage.getItem('explainit-theme') === 'light') document.documentElement.classList.add('light');
-  } catch (_) { /* Local files may not allow storage. */ }
-  function updateThemeButton() {
-    const light = document.documentElement.classList.contains('light');
-    themeButton.textContent = light ? '☀' : '☾';
-    themeButton.setAttribute('aria-label', light ? 'Включи тъмната тема' : 'Включи светлата тема');
-  }
-  updateThemeButton();
-  themeButton.addEventListener('click', () => {
-    document.documentElement.classList.toggle('light');
-    const light = document.documentElement.classList.contains('light');
-    updateThemeButton();
-    try { localStorage.setItem('explainit-theme', light ? 'light' : 'dark'); } catch (_) { /* Theme still changes. */ }
-  });
+  // Theme and mobile navigation are handled by navigation.js.
 
   // Achievements are saved locally on this device; the page works without an account.
   const completedKey = 'explainit-lab-completed';

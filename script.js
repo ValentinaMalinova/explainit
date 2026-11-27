@@ -466,66 +466,85 @@ const aliases = {
 };
 
 
+// Новите готови теми се добавят след старите, за да запазим ID-тата на Лабораторията и картата.
+explanations.push(...window.ExplainItVisualModels.offline);
+
+// Не използваме includes() за единични ключови думи, защото
+// „ток“ например може да съвпадне случайно с част от друга дума.
+// Търсим цели думи и приемаме близки граматични форми.
+const searchStopWords = new Set([
+  'как', 'какво', 'какви', 'защо', 'кога', 'къде', 'колко', 'кой', 'коя',
+  'кое', 'които', 'на', 'в', 'във', 'с', 'със', 'за', 'от', 'до', 'и', 'или',
+  'е', 'са', 'се', 'си', 'ли', 'аз', 'ми', 'го', 'те', 'то', 'това', 'тези',
+  'един', 'една', 'едно', 'има', 'работи', 'работят', 'става', 'случва',
+  'представлява', 'образува', 'получава', 'обясни', 'разкажи', 'моля'
+]);
+
+function searchWords(text) {
+  return normalize(text).split(' ').filter(word =>
+    word.length >= 2 && !searchStopWords.has(word)
+  );
+}
+
+function sameConceptWord(a, b) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 4) return false;
+  let shared = 0;
+  while (shared < Math.min(a.length, b.length) && a[shared] === b[shared]) shared++;
+  // Разпознаваме „гравитацията“/„гравитация“, „слънчева“/„слънчевата“ и др.
+  return shared >= 4 && shared >= Math.ceil(Math.min(a.length, b.length) * 0.78);
+}
+
+function phraseMatches(queryWords, phrase) {
+  const words = searchWords(phrase);
+  return words.length > 0 && words.every(word =>
+    queryWords.some(queryWord => sameConceptWord(queryWord, word))
+  );
+}
+
+function rankExplanation(question, explanation) {
+  const queryWords = searchWords(question);
+  if (!queryWords.length) return 0;
+
+  const titleWords = searchWords(explanation.title);
+  const titleHits = titleWords.filter(word =>
+    queryWords.some(queryWord => sameConceptWord(queryWord, word))
+  ).length;
+
+  let score = 0;
+  // Най-важно е дали темата присъства в заглавието.
+  if (titleHits) score += 9 * titleHits / titleWords.length + (titleHits === titleWords.length ? 9 : 0);
+
+  // Най-доброто съвпадение на ключова фраза, без сумиране на
+  // десетки синоними и без грешно предпочитание към първата тема.
+  for (const key of explanation.keys) {
+    const terms = searchWords(key);
+    if (!terms.length || !phraseMatches(queryWords, key)) continue;
+    const phraseBonus = terms.length > 1 ? 17 + 4 * terms.length : 12;
+    score = Math.max(score, phraseBonus + (titleHits ? 9 * titleHits / titleWords.length : 0)
+      + (titleHits === titleWords.length && titleHits > 0 ? 9 : 0));
+  }
+  const matchingAlias = Object.entries(aliases).some(([keyword, phrases]) =>
+    explanation.keys.some(key => normalize(key) === normalize(keyword)) &&
+    phrases.some(phrase => phraseMatches(queryWords, phrase))
+  );
+  if (matchingAlias) score = Math.max(score, 28 + (titleHits ? 5 : 0));
+  return score;
+}
+
 function findBestExplanation(question) {
-  const normalizedQuestion = normalize(question);
-
-  if (!normalizedQuestion) {
-    return null;
-  }
-
-  const questionWords = normalizedQuestion
-    .split(' ')
-    .filter(word => word.length > 1);
-
-  let bestMatch = null;
-  let bestScore = 0;
-
+  if (!searchWords(question).length) return null;
+  let winner = null;
+  let highest = 0;
   for (const explanation of explanations) {
-    let score = 0;
-
-    for (const key of explanation.keys) {
-      const normalizedKey = normalize(key);
-
-      if (!normalizedKey) {
-        continue;
-      }
-
-      // Точно съвпадение с ключова фраза
-      if (normalizedQuestion.includes(normalizedKey)) {
-        score += normalizedKey.includes(' ') ? 5 : 3;
-        continue;
-      }
-
-      // Проверка дали отделните думи от ключовата фраза
-      // присъстват във въпроса
-      const keyWords = normalizedKey
-        .split(' ')
-        .filter(word => word.length > 1);
-
-      if (keyWords.length > 1) {
-        const matchedWords = keyWords.filter(keyWord =>
-          questionWords.includes(keyWord)
-        ).length;
-
-        if (matchedWords === keyWords.length) {
-          score += 3;
-        } else if (matchedWords > 0) {
-          score += matchedWords / keyWords.length;
-        }
-      } else if (keyWords.length === 1 &&
-                 questionWords.includes(keyWords[0])) {
-        score += 2;
-      }
-    }
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = explanation;
+    const score = rankExplanation(question, explanation);
+    if (score > highest) {
+      highest = score;
+      winner = explanation;
     }
   }
-
-  // Не показваме произволен отговор при твърде слабо съвпадение
-  return bestScore >= 2 ? bestMatch : null;
+  // Само ясно тематично съвпадение; иначе към истинския AI.
+  return highest >= 12 ? winner : null;
 }
 
 
@@ -534,7 +553,35 @@ function findBestExplanation(question) {
 // ======================================================
 
 // Показва готов или AI отговор в блока с отговора.
-function renderAnswer(title, text, steps = []) {
+const LAB_LINKS = new Map([
+  [0, ['Тествай навигацията', 'topic.html?topic=tech', 'Симулация на технологии и Wi-Fi']],
+  [1, ['Смеси светлината', 'lab.html?experiment=rgb', 'Експериментирай с цветовете']],
+  [2, ['Виж как изригва вулкан', 'topic.html?topic=earth', 'Интерактивна симулация на вулкан']],
+  [3, ['Изследвай орбита', 'topic.html?topic=space', 'Промени гравитация и скорост']],
+  [4, ['Премести тектоничните плочи', 'lab.html?experiment=tectonics', 'Как се движи земната кора?']],
+  [5, ['Смеси светлината', 'lab.html?experiment=rgb', 'Открий как се получават цветове']],
+  [6, ['Изследвай орбитите', 'lab.html?experiment=orbits', 'Виж движението на планета']],
+  [7, ['Експериментирай с Wi-Fi', 'topic.html?topic=tech', 'Тествай сила на сигнала']],
+  [9, ['Провери гравитацията', 'lab.html?experiment=gravity', 'Пусни две тела да падат']],
+  [10, ['Отгледай растение', 'lab.html?experiment=photosynthesis', 'Светлина, вода и фотосинтеза']],
+  [11, ['Сглоби електрическа верига', 'lab.html?experiment=circuit', 'Промени напрежение и съпротивление']],
+  [14, ['Изследвай орбита', 'topic.html?topic=space', 'Интерактивен космически модел']],
+  [17, ['Обиколка около Слънцето', 'lab.html?experiment=orbits', 'Промени орбита и скорост']],
+  [18, ['Промени фазите на Луната', 'lab.html?experiment=moon', 'Разгледай осветената част']],
+  [23, ['Изследвай ДНК', 'lab.html?experiment=dna', 'Промени база в ДНК']],
+  [32, ['Плава или потъва?', 'lab.html?experiment=density', 'Промени плътността']],
+  [33, ['Нарисувай звук', 'lab.html?experiment=sound', 'Промени честота и амплитуда']],
+  [36, ['Виж алгоритъм в действие', 'lab.html?experiment=sorting', 'Подреди числа с Bubble Sort']]
+]);
+
+// Определяме връзката по намереното обяснение, не по произволен текст.
+function relatedLab(match) {
+  const index = explanations.indexOf(match);
+  return LAB_LINKS.get(index) || null;
+}
+
+// Показва готов или AI отговор с ясно посочен източник.
+function renderAnswer(title, text, steps = [], options = {}) {
   answer.hidden = false;
   answerTitle.textContent = title;
   answerText.textContent = text;
@@ -546,16 +593,60 @@ function renderAnswer(title, text, steps = []) {
     answerSteps.appendChild(li);
   });
 
+  const source = $('#answerSource');
+  const labCard = $('#relatedExperiment');
+  if (source) {
+    source.hidden = !options.source;
+    source.textContent = options.source || '';
+  }
+  if (labCard) {
+    labCard.replaceChildren();
+    labCard.hidden = true;
+    if (options.experiment) {
+      const [name, url, description] = options.experiment;
+      const heading = document.createElement('div');
+      const eyebrow = document.createElement('span');
+      eyebrow.textContent = '✳ ПРОБВАЙ САМ';
+      eyebrow.className = 'related-eyebrow';
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const detail = document.createElement('small');
+      detail.textContent = description;
+      heading.append(eyebrow, title, detail);
+      const link = document.createElement('a');
+      link.href = url;
+      link.className = 'button primary related-experiment-button';
+      link.textContent = 'Отвори експеримента ↗';
+      labCard.append(heading, link);
+      labCard.hidden = false;
+    }
+  }
+  // Clear the previous animation on every new answer, including errors and loading.
+  const generated = window.ExplainItGenerated;
+  generated?.clear();
+  const built = options.generated && generated?.render(options.generated, {source:options.generatedSource||'ai',question:window.ExplainItCurrentQuestion,title,text,steps,savedId:options.savedId,demo:options.demo});
+  if (options.generatedNotice) generated?.message(options.generatedNotice);
+  else if (options.generated && !built) generated?.message('Новият модел не премина проверката. Показваме наличното обяснение.');
+  const visuals = window.ExplainItVisuals;
+  if (visuals) {
+    if (options.visualization && !built) visuals.render(options.visualization, options.visualSource);
+    else visuals.clear();
+  }
+  if (window.ExplainItPlus && typeof window.ExplainItPlus.render === 'function') {
+    window.ExplainItPlus.render({ title, text, steps, options, question: window.ExplainItCurrentQuestion || title });
+  }
   answer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+
 // Изпраща въпроса към /api/ask. Gemini API ключът остава
 // защитен в Environment Variables на Vercel и не се показва в браузъра.
-async function askAI(question) {
+async function askAI(question, generateExperiment, signal) {
   const response = await fetch('/api/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question })
+    signal,
+    body: JSON.stringify({ question, generateExperiment })
   });
 
   let data = null;
@@ -576,40 +667,67 @@ async function askAI(question) {
 // Пази от застъпване на отговори, ако потребителят зададе нов въпрос,
 // докато AI още мисли за предишния.
 let latestRequestId = 0;
+let activeRequest = null;
 
 async function showAnswer(question) {
   const cleanedQuestion = question.trim();
 
   if (!cleanedQuestion) return;
+  window.ExplainItCurrentQuestion = cleanedQuestion;
+  activeRequest?.abort();
+  const generate = $('#generateExperiment')?.checked === true;
 
-  // 1. Първо търсим в готовата библиотека — бързо и безплатно.
+  // Готовата библиотека остава резервен вариант при недостъпен AI.
   const match = findBestExplanation(cleanedQuestion);
 
-  if (match) {
+  // Въпрос с конкретни числа по визуализируема тема се изпраща към AI,
+  // за да може да предложи начални параметри, а не само общ готов отговор.
+  const localVisual = match && (match.visualId ? window.ExplainItVisualModels.sanitize({id:match.visualId}) : window.ExplainItVisualModels.infer(match.title));
+  const personalized = Boolean(localVisual && /[0-9]/.test(cleanedQuestion));
+  if (match && !personalized && !generate) {
     latestRequestId += 1;
-    renderAnswer(match.title, match.text, match.steps);
+    const askButton = $('#askButton');
+    if (askButton) askButton.disabled = false;
+    renderAnswer(match.title, match.text, match.steps, {
+      source: 'От библиотеката на ExplainIt', experiment: relatedLab(match),
+      visualization: localVisual,
+      visualSource: 'local'
+    });
     return;
   }
 
-  // 2. Няма готов отговор — питаме AI.
+  // Питаме AI при включен генератор, непознат въпрос или конкретни параметри.
   const requestId = ++latestRequestId;
+  const controller = new AbortController();
+  activeRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), 30000);
   const askButton = $('#askButton');
 
   if (askButton) askButton.disabled = true;
-  renderAnswer('Мисля…', 'ExplainIt подготвя обяснение за твоя въпрос.');
+  renderAnswer('Мисля…', generate ? 'ExplainIt подготвя обяснение и търси начин да създаде нов експеримент.' : 'ExplainIt подготвя обяснение за твоя въпрос.', [], {source: 'Зарежда се AI отговор'});
 
   try {
-    const data = await askAI(cleanedQuestion);
+    const data = await askAI(cleanedQuestion, generate, controller.signal);
 
     if (requestId !== latestRequestId) return;
 
-    renderAnswer(data.title, data.text, Array.isArray(data.steps) ? data.steps : []);
+    renderAnswer(data.title, data.text, Array.isArray(data.steps) ? data.steps : [], {source: 'Отговор, генериран от AI', visualization: window.ExplainItVisualModels.sanitize(data.visualization), visualSource: 'ai', generated: generate ? data.experiment : null, generatedNotice: generate && !data.experiment ? 'AI не предостави подходящ нов модел. Обяснението остава достъпно, а готова визуализация се показва, ако има такава.' : ''});
   } catch (error) {
     if (requestId !== latestRequestId) return;
 
+    if (match) {
+      renderAnswer(match.title, match.text, match.steps, {
+        source: 'От библиотеката на ExplainIt', experiment: relatedLab(match),
+        visualization: localVisual, visualSource: 'local',
+        generatedNotice: 'AI услугата е недостъпна. Показваме готовото обяснение от библиотеката' + (localVisual ? ' и модел с примерни начални стойности.' : '.')
+      });
+      return;
+    }
+
     renderAnswer(
       'Нещо се обърка',
-      error.message || 'Не успях да получа отговор от AI. Опитай отново след малко.'
+      (error.name === 'AbortError' ? 'AI услугата не отговори навреме.' : error.message) || 'Не успях да получа отговор от AI. Опитай отново след малко.',
+      [], {source: 'AI услугата е недостъпна'}
     );
 
     // Предлагаме няколко въпроса с готови отговори.
@@ -637,7 +755,9 @@ async function showAnswer(question) {
       answerSteps.appendChild(li);
     });
   } finally {
-    if (askButton) askButton.disabled = false;
+    clearTimeout(timeout);
+    if (activeRequest === controller) activeRequest = null;
+    if (askButton && requestId === latestRequestId) askButton.disabled = false;
   }
 }
 
@@ -668,82 +788,70 @@ questionForm.addEventListener('submit', (event) => {
 // 6. ПРЕДЛОЖЕНИЯ ПРИ ПИСАНЕ
 // ======================================================
 
-const suggestedQuestions = [
-  { question: 'Как работи GPS?', category: 'Технологии' },
-  { question: 'Защо небето е синьо?', category: 'Наука' },
-  { question: 'Как се образува дъгата?', category: 'Природа' },
-  { question: 'Как работи вулканът?', category: 'Земя' },
-  { question: 'Какво е черна дупка?', category: 'Космос' },
-  { question: 'Защо се случват земетресения?', category: 'Земя' },
-  { question: 'Защо има сезони?', category: 'Земя' },
-  { question: 'Как работи Wi-Fi?', category: 'Технологии' },
-  { question: 'Как работи сърцето?', category: 'Човешкото тяло' }
-];
+// Използваме всички готови теми, а не само 9 ръчно добавени.
+const recommendedQuestions = new Map([
+  [0, 'Как работи GPS?'], [1, 'Защо небето е синьо?'],
+  [3, 'Какво е черна дупка?'], [9, 'Какво е гравитация?'],
+  [17, 'Как работи слънчевата система?']
+]);
+const suggestedQuestions = explanations.reduce((items, explanation, index) => {
+  if (items.some(item => item.title === normalize(explanation.title))) return items;
+  items.push({
+    question: recommendedQuestions.get(index) || explanation.title,
+    title: normalize(explanation.title),
+    explanation,
+    search: [explanation.title, ...explanation.keys].map(normalize).join(' ')
+  });
+  return items;
+}, []);
 
 function renderSuggestions(value) {
   if (!suggestionBox) return;
-
   const query = normalize(value);
   suggestionBox.replaceChildren();
-
-  if (!query) {
+  if (query.length < 2) {
     suggestionBox.hidden = true;
     return;
   }
-
-  const words = query
-    .split(' ')
-    .filter((word) => word.length >= 2);
-
+  const terms = searchWords(value);
+  if (!terms.length) {
+    suggestionBox.hidden = true;
+    return;
+  }
   const matches = suggestedQuestions
-    .map((item) => {
-      const normalizedQuestion = normalize(item.question);
-      let score = 0;
-
-      if (normalizedQuestion.includes(query)) {
-        score += 10;
-      }
-
-      words.forEach((word) => {
-        if (normalizedQuestion.includes(word)) {
-          score += word.length >= 4 ? 3 : 1;
-        }
-      });
-
-      return { ...item, score };
+    .map(item => {
+      const ranking = rankExplanation(value, item.explanation);
+      const partial = terms.reduce((sum, term) => {
+        if (item.search.includes(term)) return sum + (term.length >= 4 ? 3 : 1);
+        return sum;
+      }, 0);
+      return { ...item, score: ranking + partial };
     })
-    .filter((item) => item.score > 0)
+    .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 5);
+    .slice(0, 6);
 
-  if (matches.length === 0) {
+  if (!matches.length) {
     suggestionBox.hidden = true;
     return;
   }
-
-  matches.forEach((item) => {
+  matches.forEach(item => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'question-suggestion';
     button.setAttribute('role', 'option');
-
     const title = document.createElement('span');
     title.textContent = item.question;
-
     const category = document.createElement('small');
-    category.textContent = item.category;
-
+    category.textContent = 'Готово обяснение';
     button.append(title, category);
-
     button.addEventListener('click', () => {
       questionInput.value = item.question;
       suggestionBox.hidden = true;
       showAnswer(item.question);
     });
-
     suggestionBox.appendChild(button);
   });
-
   suggestionBox.hidden = false;
 }
 
@@ -851,108 +959,91 @@ if (eruptButton) eruptButton.addEventListener('click', () => {
 const quizOptions = $('#quizOptions');
 const quizFeedback = $('#quizFeedback');
 const quizReset = $('#quizReset');
+const quizTitle = $('#quizQuestion');
+const quizCounter = $('#quizCounter');
+const quizScore = $('#quizScore');
 
-quizOptions.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-answer]');
+const quizBank = [
+  { question:'Как се нарича разтопената скала под земята?', options:['Лава','Магма','Пепел'], correct:1, why:'Под земята е магма, а на повърхността — лава.' },
+  { question:'Защо има сезони?', options:['Заради наклона на земната ос','Защото Земята спира','Защото Слънцето се върти около Земята'], correct:0, why:'Наклонът на земната ос променя ъгъла на слънчевите лъчи и дължината на деня.' },
+  { question:'Какво означава ДНК?', options:['Вид планета','Молекула, която носи наследствена информация','Вид радиовълна'], correct:1, why:'ДНК съхранява генетична информация.' },
+  { question:'Каква е ролята на GPS спътниците?', options:['Изпращат сигнали за време и позиция','Изпращат въздух','Създават Wi-Fi във всеки дом'], correct:0, why:'GPS приемникът сравнява сигнали от няколко спътника, за да изчисли местоположение.' },
+  { question:'Какво се случва със звука при по-висока честота?', options:['Става с по-нисък тон','Тонът става по-висок','Звукът спира'], correct:1, why:'По-високата честота се възприема като по-висок тон.' },
+  { question:'Кое е вярно за Луната?', options:['Свети със собствена светлина','Отразява слънчева светлина','Винаги е пълнолуние'], correct:1, why:'Луната отразява светлината на Слънцето.' },
+  { question:'Кои цветове светлина се използват при RGB?', options:['Червен, зелен и син','Червен, жълт и черен','Бял, сив и черен'], correct:0, why:'Екраните смесват червена, зелена и синя светлина.' },
+  { question:'Какво влияе на електрическия ток при постоянно напрежение?', options:['Цветът на жицата','Съпротивлението','Денят от седмицата'], correct:1, why:'Според закона на Ом токът намалява, когато съпротивлението се увеличи.' },
+  { question:'Какво е фотосинтеза?', options:['Процес, при който растенията използват светлина','Движение на планетите','Образуване на звукова вълна'], correct:0, why:'Растенията използват светлинна енергия, за да произвеждат органични вещества.' },
+  { question:'Кое тяло пада по-бързо във вакуум от една и съща височина?', options:['По-тежкото','По-лекото','И двете едновременно'], correct:2, why:'Без съпротивление на въздуха телата падат с еднакво ускорение на едно и също място.' },
+  { question:'Как работи Wi-Fi?', options:['Чрез радиовълни','Чрез звукови вълни','Само чрез спътници'], correct:0, why:'Wi-Fi свързва устройства в мрежа чрез радиосигнали.' },
+  { question:'Кога се образува слънчево затъмнение?', options:['Когато Луната застане между Земята и Слънцето','При всяко пълнолуние','Когато Слънцето угасне'], correct:0, why:'Слънчевото затъмнение настъпва, когато Луната закрива Слънцето от определени места на Земята.' }
+];
+const QUIZ_LENGTH = 5;
+let quizQuestions = [];
+let quizPosition = 0;
+let quizCorrect = 0;
+let quizAnswered = false;
 
-  if (!button || button.disabled) return;
+function startQuiz() {
+  quizQuestions = [...quizBank].sort(() => Math.random() - .5).slice(0, QUIZ_LENGTH);
+  quizPosition = 0;
+  quizCorrect = 0;
+  showQuizQuestion();
+}
 
-  const correct = button.dataset.answer === 'magma';
-
-  quizOptions.querySelectorAll('button').forEach((option) => {
-    option.disabled = true;
-
-    if (option.dataset.answer === 'magma') {
-      option.classList.add('correct');
-    }
-  });
-
-  if (correct) {
-    quizFeedback.textContent =
-      'Точно така! Магмата е под земята, а когато излезе на повърхността, се нарича лава.';
-  } else {
-    button.classList.add('incorrect');
-    quizFeedback.textContent =
-      'Не съвсем. Правилният отговор е „магма“. Лава наричаме разтопената скала на повърхността.';
+function showQuizQuestion() {
+  quizAnswered = false;
+  quizFeedback.textContent = '';
+  quizReset.hidden = true;
+  quizOptions.replaceChildren();
+  quizScore.textContent = `Верни отговори: ${quizCorrect}`;
+  if (quizPosition >= quizQuestions.length) {
+    quizCounter.textContent = 'ПРЕДИЗВИКАТЕЛСТВОТО Е ГОТОВО';
+    quizTitle.textContent = `Твоят резултат: ${quizCorrect} от ${QUIZ_LENGTH}`;
+    quizFeedback.textContent = quizCorrect === QUIZ_LENGTH
+      ? 'Отлично! Позна всички отговори.'
+      : 'Браво, че опита! Можеш да играеш отново с други въпроси.';
+    quizReset.textContent = 'Нов тест ↻';
+    quizReset.hidden = false;
+    return;
   }
+  const item = quizQuestions[quizPosition];
+  quizCounter.textContent = `ВЪПРОС ${quizPosition+1} ОТ ${QUIZ_LENGTH}`;
+  quizTitle.textContent = item.question;
+  item.options.forEach((label, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.answer = String(index);
+    button.textContent = label;
+    quizOptions.appendChild(button);
+  });
+}
 
+quizOptions.addEventListener('click', event => {
+  const button = event.target.closest('button[data-answer]');
+  if (!button || quizAnswered) return;
+  quizAnswered = true;
+  const item = quizQuestions[quizPosition];
+  const correct = Number(button.dataset.answer) === item.correct;
+  if (correct) quizCorrect++;
+  quizScore.textContent = `Верни отговори: ${quizCorrect}`;
+  quizOptions.querySelectorAll('button').forEach(option => {
+    option.disabled = true;
+    if (Number(option.dataset.answer) === item.correct) option.classList.add('correct');
+  });
+  if (!correct) button.classList.add('incorrect');
+  quizFeedback.textContent = `${correct ? 'Правилно!' : 'Почти!'} ${item.why}`;
+  quizReset.textContent = quizPosition === QUIZ_LENGTH - 1 ? 'Виж резултата →' : 'Следващ въпрос →';
   quizReset.hidden = false;
 });
 
 quizReset.addEventListener('click', () => {
-  quizOptions.querySelectorAll('button').forEach((option) => {
-    option.disabled = false;
-    option.classList.remove('correct', 'incorrect');
-  });
-
-  quizFeedback.textContent = '';
-  quizReset.hidden = true;
+  if (quizPosition >= quizQuestions.length) startQuiz();
+  else { quizPosition++; showQuizQuestion(); }
 });
+startQuiz();
 
 
-// ======================================================
-// 11. СВЕТЛА И ТЪМНА ТЕМА
-// ======================================================
-
-const themeButton = $('#themeButton');
-
-function updateThemeButton() {
-  const light = document.documentElement.classList.contains('light');
-
-  themeButton.textContent = light ? '☀' : '☾';
-  themeButton.setAttribute(
-    'aria-label',
-    light ? 'Включи тъмната тема' : 'Включи светлата тема'
-  );
-}
-
-try {
-  if (localStorage.getItem('explainit-theme') === 'light') {
-    document.documentElement.classList.add('light');
-  }
-} catch (error) {
-  // Сайтът продължава да работи и ако localStorage не е достъпен.
-}
-
-updateThemeButton();
-
-themeButton.addEventListener('click', () => {
-  document.documentElement.classList.toggle('light');
-
-  const light = document.documentElement.classList.contains('light');
-
-  updateThemeButton();
-
-  try {
-    localStorage.setItem('explainit-theme', light ? 'light' : 'dark');
-  } catch (error) {
-    // Промяната на темата работи и без запазване на настройката.
-  }
-});
-
-
-// ======================================================
-// 12. МОБИЛНО МЕНЮ
-// ======================================================
-
-const menuButton = $('#menuButton');
-const nav = $('#nav');
-
-menuButton.addEventListener('click', () => {
-  const open = nav.classList.toggle('open');
-
-  menuButton.textContent = open ? '×' : '☰';
-  menuButton.setAttribute('aria-expanded', String(open));
-});
-
-nav.querySelectorAll('a').forEach((link) => {
-  link.addEventListener('click', () => {
-    nav.classList.remove('open');
-    menuButton.textContent = '☰';
-    menuButton.setAttribute('aria-expanded', 'false');
-  });
-});
-
+// 11–12. Общото меню и темата се управляват от navigation.js.
 
 // ======================================================
 // 13. АВТОМАТИЧНА ГОДИНА ВЪВ FOOTER
@@ -989,3 +1080,20 @@ if (pressure && stage) updatePressure();
     });
   });
 })();
+
+// Explicit local demo and restoration of a saved generated model (no API call).
+function openGeneratedSnapshot(item) {
+  const spec = window.ExplainItExperiments.sanitize(item.generated);
+  if (!spec) return false;
+  activeRequest?.abort(); latestRequestId++;
+  $('#askButton').disabled = false;
+  window.ExplainItCurrentQuestion = item.question || spec.title;
+  questionInput.value = window.ExplainItCurrentQuestion;
+  suggestionBox.hidden = true;
+  renderAnswer(item.answer?.title || spec.title, item.answer?.text || spec.description, item.answer?.steps || [], {
+    source: item.demo ? 'Готова демонстрация без AI' : 'Запазен AI експеримент', generated:spec,
+    generatedSource:item.id ? 'saved' : 'demo', demo:item.demo===true,savedId:item.id
+  });
+  return true;
+}
+$('#experimentDemo')?.addEventListener('click',()=>openGeneratedSnapshot({generated:window.ExplainItExperiments.demo,demo:true,question:'Как се променя площта на правоъгълника?',answer:{title:'Площ и периметър на правоъгълник',text:'Площта е произведението на ширината и височината. Периметърът е два пъти сборът им.',steps:['Избери ширина и височина.','Промени ширината и виж графиката.','Сравни площта при различни размери.']}}));

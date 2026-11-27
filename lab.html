@@ -8,12 +8,28 @@
   <title>Лаборатория — ExplainIt</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="plus.css">
+  <script src="knowledge-data.js" defer></script>
+  <script src="plus-common.js" defer></script>
   <script src="lab.js" defer></script>
+  <script src="navigation.js" defer></script>
 </head>
 <body class="lab-hub-body">
-  <header class="header lab-hub-header">
-    <a class="brand" href="index.html#home" aria-label="ExplainIt — начало"><span class="logo">E</span><span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span></a>
-    <nav class="lab-hub-nav" aria-label="Навигация"><a href="index.html#ask">Попитай AI</a><a class="nav-lab-active" href="lab.html" aria-current="page">Лаборатория</a><a href="index.html#discover">Начало ↗</a><button type="button" id="labThemeButton" class="theme-button" aria-label="Смени темата">☾</button></nav>
+  <header class="header">
+    <a class="brand" href="index.html#home">
+      <span class="logo">E</span>
+      <span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span>
+    </a>
+    <button class="menu-button" type="button" id="menuButton" aria-controls="nav" aria-label="Отвори меню" aria-expanded="false">☰</button>
+    <nav id="nav" aria-label="Главна навигация">
+      <a href="index.html#ask" class="nav-ask">Попитай AI ✦</a>
+      <a href="index.html#discover">Открий</a>
+      <a href="lab.html" aria-current="page">Лаборатория</a>
+      <a class="plus-navigation" href="knowledge.html">Карта на знанията</a>
+      <a class="plus-navigation" href="discoveries.html">Моите открития</a>
+      <a href="index.html#faq">Въпроси</a>
+      <button type="button" id="themeButton" class="theme-button" aria-label="Смени темата">☾</button>
+    </nav>
   </header>
 
   <main class="wrap lab-hub-main">
@@ -29,7 +45,7 @@
     </section>
 
     <section class="hub-catalog" id="experiments" aria-labelledby="catalog-title">
-      <div class="hub-section-head"><div><p class="eyebrow">НАМЕРИ СВОЯ ЕКСПЕРИМЕНТ</p><h2 id="catalog-title">Избери какво да <span class="accent">изследваш.</span></h2></div><div class="hub-progress" id="hubProgress" aria-live="polite">0 / 18 разгледани</div></div>
+      <div class="hub-section-head"><div><p class="eyebrow">НАМЕРИ СВОЯ ЕКСПЕРИМЕНТ</p><h2 id="catalog-title">Избери какво да <span class="accent">изследваш.</span></h2></div><div><div class="hub-progress" id="hubProgress" aria-live="polite">0 / 18 разгледани</div><p class="plus-missions-count" id="missionsCount" aria-live="polite">0 / 15 мисии изпълнени</p></div></div>
       <div class="hub-toolbar"><div class="hub-filters" id="labFilters" role="group" aria-label="Филтрирай по категория"><button type="button" class="hub-filter active" data-filter="all" aria-pressed="true">Всички <span>18</span></button><button type="button" class="hub-filter" data-filter="Космос" aria-pressed="false">Космос</button><button type="button" class="hub-filter" data-filter="Земя" aria-pressed="false">Земя</button><button type="button" class="hub-filter" data-filter="Физика" aria-pressed="false">Физика</button><button type="button" class="hub-filter" data-filter="Биология" aria-pressed="false">Биология</button><button type="button" class="hub-filter" data-filter="Технологии" aria-pressed="false">Технологии</button><button type="button" class="hub-filter" data-filter="Математика" aria-pressed="false">Математика</button></div><label class="hub-search"><span aria-hidden="true">⌕</span><span class="sr-only">Търси експеримент</span><input id="labSearch" type="search" placeholder="Потърси експеримент..." autocomplete="off"></label></div>
       <div class="hub-result-line" id="resultCount" aria-live="polite">Показани са 18 експеримента</div>
       <div class="hub-card-grid" id="labCards"></div>
@@ -40,8 +56,9 @@
       <div class="workspace-heading"><div><p class="eyebrow"><span class="hub-dot"></span> ЕКСПЕРИМЕНТ <span id="workspaceIndex"></span> / 18</p><h2 id="workspaceTitle">Експеримент</h2><p id="workspaceDesc"></p></div><button class="hub-close" type="button" id="closeWorkspace" aria-label="Затвори експеримента">✕ <span>Затвори</span></button></div>
       <div class="workspace-grid">
         <div class="workspace-scene"><div class="workspace-scene-head"><span><i class="hub-live-dot"></i> ЖИВА СИМУЛАЦИЯ</span><span id="sceneState">ГОТОВА ЗА ОПИТ</span></div><canvas id="labCanvas" width="760" height="400" role="img" aria-label="Визуализация на експеримента">Този експеримент използва интерактивна визуализация.</canvas><div class="workspace-observation"><span class="workspace-observation-icon">✦</span><div><small>КАКВО НАБЛЮДАВАШ?</small><p id="labObservation" aria-live="polite"></p></div></div></div>
-        <aside class="workspace-controls"><p class="eyebrow">ТВОЯТА КОНЗОЛА</p><h3>Промени условията.</h3><div id="labControlFields"></div><div id="labReadout" class="hub-readout" aria-live="polite"></div><div class="workspace-actions"><button class="button primary" id="labAction" type="button">Пусни симулацията ▶</button><button class="hub-reset" id="labReset" type="button">↻ Нулирай</button></div><div class="workspace-tip"><strong>✳ Знаеше ли?</strong><p id="labFact"></p></div></aside>
+        <aside class="workspace-controls"><p class="eyebrow">ТВОЯТА КОНЗОЛА</p><h3>Промени условията.</h3><div id="labControlFields"></div><div id="labReadout" class="hub-readout" aria-live="polite"></div><div class="workspace-actions"><button class="button primary" id="labAction" type="button">Пусни симулацията ▶</button><button class="hub-reset" id="labReset" type="button">↻ Нулирай</button></div><div class="plus-actions"><button type="button" class="plus-btn" id="saveExperiment">☆ Запази експеримента</button></div><div class="workspace-tip"><strong>✳ Знаеше ли?</strong><p id="labFact"></p></div></aside>
       </div>
+      <div class="mission-check" id="missionPanel"><p class="plus-label">МИСИЯ С ПРОВЕРКА</p><strong id="missionObjective">Изпълни условието на мисията</strong><p>Настрой симулацията и натисни „Провери мисията“.</p><div class="plus-actions"><button type="button" class="plus-btn" id="missionCheck">✓ Провери мисията</button><span id="missionResult" class="mission-result" aria-live="polite"></span></div></div>
       <div class="workspace-bottom"><div><span>МИСИЯ ЗА ЛЮБОПИТНИ</span><p id="labChallenge"></p></div><a href="#experiments" id="backToExperiments">Към всички опити ↑</a></div>
     </section>
 

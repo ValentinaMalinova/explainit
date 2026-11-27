@@ -28,18 +28,58 @@
   const newExperiments = experiments.filter((e) => !e.original);
   if (experiments.length !== 18 || originals.length !== 3 || newExperiments.length !== 15) throw new Error('Expected 3 original + 15 new experiments');
   const state = { current:null, values:{}, clock:0, last:0, running:true, actionLabel:'', gravityClock:0, dna:'ATGCTACGATCG'.split(''), diceCounts:[0,0,0,0,0,0], sorting:[], sortI:0, sortJ:0, sortComparisons:0, sortElapsed:0, sortDone:false, sortHighlight:-1, visited:new Set(), filter:'all', query:'' };
+  // Missions are evaluated against actual simulator settings, not manual self-reporting.
+  const missionRules = {
+    rgb:{goal:'Получѝ бяла светлина: настрой всички три цвята на поне 245.',test:()=>['r','g','b'].every(x=>get(x)>=245)},
+    gravity:{goal:'Настрой падане, което продължава поне 5 секунди.',test:()=>Math.sqrt(2*get('h')/get('g'))>=5},
+    sound:{goal:'Създай висок и тих звук: честота поне 800 Hz и амплитуда до 30%.',test:()=>get('freq')>=800&&get('amp')<=30},
+    circuit:{goal:'Постигни ток поне 2 A, като промениш напрежението и съпротивлението.',test:()=>get('v')/get('r')>=2},
+    orbits:{goal:'Направи голяма, бърза орбита: размер поне 130 и скорост поне 8×.',test:()=>get('distance')>=130&&get('speed')>=8},
+    moon:{goal:'Намери пълнолуние: настрой ъгъл на обиколката 180°.',test:()=>Math.abs(get('angle')-180)<=10},
+    photosynthesis:{goal:'Осигури поне 85% вода и поне 85% слънчева светлина.',test:()=>get('water')>=85&&get('sun')>=85},
+    greenhouse:{goal:'Намали условните парникови газове до 10% или по-малко.',test:()=>get('gases')<=10},
+    tectonics:{goal:'Избери раздалечаване на плочите и скорост поне 6×.',test:()=>get('type')===1&&get('speed')>=6},
+    magnets:{goal:'Направи еднакви полюси един срещу друг на разстояние до 3.',test:()=>get('poles')===0&&get('distance')<=3},
+    density:{goal:'Накарай тялото да плава приблизително наполовина потопено (плътностите в отношение 1:2).',test:()=>Math.abs(get('object')/get('fluid')-.5)<=.06},
+    lens:{goal:'Премести предмета по-близо от фокусното разстояние.',test:()=>get('d')<get('f')},
+    dna:{goal:'Промени поне една буква в ДНК с бутона „Промени базата“.',test:()=>state.dna.join('')!=='ATGCTACGATCG'},
+    dice:{goal:'Направи поне 450 хвърляния и виж разпределението на всички 6 стойности.',test:()=>get('n')>=450&&state.diceCounts.every(n=>n>0)},
+    sorting:{goal:'Подреди поне 12 числа чрез алгоритъма до завършване.',test:()=>get('count')>=12&&state.sortDone}
+  };
+  const MISSION_KEY='explainit-lab-missions-v1';
+  const completedMissions=new Set((()=>{try{const a=JSON.parse(localStorage.getItem(MISSION_KEY)||'[]');return Array.isArray(a)?a:[];}catch{return [];}})());
+  function missionProgress(){const label=$('#missionsCount');if(label)label.textContent=`${completedMissions.size} / 15 мисии изпълнени`;}
+  function updateMission(){
+    const e=state.current;if(!e)return;const mission=missionRules[e.id];
+    $('#missionObjective').textContent=mission.goal;
+    $('#missionResult').textContent=completedMissions.has(e.id)?'✓ Вече е изпълнена!':'';
+    $('#missionCheck').textContent=completedMissions.has(e.id)?'↻ Провери отново':'✓ Провери мисията';
+    const save=$('#saveExperiment'),id=`exp:${e.id}`;
+    save.textContent=window.ExplainItStore?.has(id)?'★ Запазен експеримент':'☆ Запази експеримента';
+    save.setAttribute('aria-pressed',String(!!window.ExplainItStore?.has(id)));
+  }
+  $('#missionCheck').addEventListener('click',()=>{
+    const e=state.current;if(!e)return;
+    if(missionRules[e.id].test()){
+      completedMissions.add(e.id);
+      try{localStorage.setItem(MISSION_KEY,JSON.stringify([...completedMissions]));}catch{}
+      $('#missionResult').textContent='✓ Успя! Мисията е изпълнена.';
+      $('#missionCheck').textContent='↻ Провери отново';
+      missionProgress();
+    }else $('#missionResult').textContent='Още не е изпълнено. Виж условието и промени настройките.';
+  });
+  $('#saveExperiment').addEventListener('click',()=>{
+    const e=state.current,store=window.ExplainItStore;if(!e||!store)return;
+    const id=`exp:${e.id}`, result=store.toggle({id,kind:'experiment',title:e.title,text:e.description,url:`lab.html?experiment=${encodeURIComponent(e.id)}`});
+    $('#saveExperiment').textContent=result==='added'?'★ Запазен експеримент':result==='removed'?'☆ Запази експеримента':'Запазването е недостъпно';
+    $('#saveExperiment').setAttribute('aria-pressed',String(result==='added'));
+  });
+  missionProgress();
   const KEY = 'explainit-lab-explored-v1';
   const readArray = (key) => { try { const value = JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(value) ? value : []; } catch (_) { return []; } };
   state.visited = new Set(readArray(KEY).filter((id) => newExperiments.some((e) => e.id === id)));
   const getCompleted = () => readArray('explainit-lab-completed').filter((id) => ['space','earth','tech'].includes(id));
   function setProgress(){ const total = new Set([...state.visited,...getCompleted()]); $('#hubProgress').textContent = `${total.size} / 18 разгледани`; }
-  function initTheme() {
-    try { if (localStorage.getItem('explainit-theme') === 'light') document.documentElement.classList.add('light'); } catch (_) {}
-    const button = $('#labThemeButton');
-    const update = () => { const light=document.documentElement.classList.contains('light');button.textContent=light?'☀':'☾';button.setAttribute('aria-label',light?'Включи тъмната тема':'Включи светлата тема'); };
-    update();
-    button.addEventListener('click', () => { document.documentElement.classList.toggle('light'); update();try {localStorage.setItem('explainit-theme', document.documentElement.classList.contains('light')?'light':'dark');} catch (_){} });
-  }
   function createCards() {
     const grid=$('#labCards');
     experiments.forEach((e,index) => {
@@ -109,6 +149,7 @@
     $('#workspace').hidden=false;
     $('#sceneState').textContent='НАСТРОЙ И НАБЛЮДАВАЙ';
     updateReadout();
+    updateMission();
     requestAnimationFrame(()=>$('#workspace').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}));
   }
   function updateReadout(){
@@ -179,5 +220,18 @@
   function tickSorting(dt){if(!state.running||state.sortDone)return;state.sortElapsed+=dt;const period=.65/(get('speed')*.6+1);let steps=0;while(state.sortElapsed>period&&steps++<6){state.sortElapsed-=period;const a=state.sorting,n=a.length;if(state.sortI>=n-1){state.sortDone=true;state.running=false;state.sortHighlight=-1;updateReadout();return;}state.sortHighlight=state.sortJ;state.sortComparisons++;if(a[state.sortJ]>a[state.sortJ+1])[a[state.sortJ],a[state.sortJ+1]]=[a[state.sortJ+1],a[state.sortJ]];state.sortJ++;if(state.sortJ>=n-state.sortI-1){state.sortI++;state.sortJ=0;}updateReadout();}}
   let frameLast=0;
   function frame(timestamp){requestAnimationFrame(frame);if(timestamp-frameLast<30)return;const dt=Math.min((timestamp-frameLast)/1000||0,.075);frameLast=timestamp;if(!state.current||document.hidden||$('#workspace').hidden)return;if(state.running)state.clock+=dt;if(state.current.id==='sorting')tickSorting(dt);ctx.setTransform(canvas.width/760,0,0,canvas.height/400,0,0);drawBackground();render[state.current.id](dt);}
-  initTheme();createCards();initFilters();setProgress();$('#labYear').textContent=new Date().getFullYear();requestAnimationFrame(frame);
+  createCards();initFilters();setProgress();$('#labYear').textContent=new Date().getFullYear();requestAnimationFrame(frame);
+  // Връзка от AI обяснението отваря направо съответния експеримент.
+  const requestedExperiment = new URLSearchParams(window.location.search).get('experiment');
+  if (requestedExperiment) {
+    const index = experiments.findIndex(experiment => experiment.id === requestedExperiment);
+    if (index >= 0) {
+      const selected = experiments[index];
+      if (selected.original) {
+        window.location.replace(`topic.html?topic=${encodeURIComponent(selected.original)}`);
+      } else {
+        openExperiment(selected, index);
+      }
+    }
+  }
 })();

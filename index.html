@@ -7,7 +7,18 @@
   <meta name="description" content="ExplainIt — разбери света с ясни обяснения и интерактивни експерименти.">
   <title>ExplainIt — Разбери света</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="plus.css">
+  <link rel="stylesheet" href="visualizations.css">
+  <link rel="stylesheet" href="generated-experiments.css">
+  <script src="experiment-engine.js" defer></script>
+  <script src="generated-experiments.js" defer></script>
+  <script src="visual-models.js" defer></script>
+  <script src="visualizations.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="knowledge-data.js" defer></script>
+  <script src="plus-common.js" defer></script>
+  <script src="plus.js" defer></script>
+  <script src="navigation.js" defer></script>
 </head>
 <body>
   <header class="header">
@@ -15,13 +26,15 @@
       <span class="logo">E</span>
       <span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span>
     </a>
-    <button class="menu-button" id="menuButton" aria-label="Отвори меню" aria-expanded="false">☰</button>
-    <nav id="nav">
+    <button class="menu-button" type="button" id="menuButton" aria-controls="nav" aria-label="Отвори меню" aria-expanded="false">☰</button>
+    <nav id="nav" aria-label="Главна навигация">
       <a href="#ask" class="nav-ask">Попитай AI ✦</a>
       <a href="#discover">Открий</a>
       <a href="lab.html">Лаборатория</a>
+      <a class="plus-navigation" href="knowledge.html">Карта на знанията</a>
+      <a class="plus-navigation" href="discoveries.html">Моите открития</a>
       <a href="#faq">Въпроси</a>
-      <button id="themeButton" class="theme-button" aria-label="Смени темата">☾</button>
+      <button type="button" id="themeButton" class="theme-button" aria-label="Смени темата">☾</button>
     </nav>
   </header>
 
@@ -62,8 +75,9 @@
         >
         <button id="askButton" class="button primary" type="submit">Попитай AI <span>↗</span></button>
       </form>
+      <div class="gen-mode"><label><input type="checkbox" id="generateExperiment" checked> Създай нов интерактивен експеримент с AI</label><small>AI режимът изпраща въпроса към сървъра. Изключи го за бързи готови обяснения.</small></div>
 
-      <div class="example-questions"><span>ОПИТАЙ С:</span><div class="suggestions"><button type="button">Защо небето е синьо?</button><button type="button">Как работи GPS?</button><button type="button">Какво е черна дупка?</button></div></div>
+      <div class="example-questions"><span>ОПИТАЙ С:</span><div class="suggestions"><button type="button">Защо небето е синьо?</button><button type="button">Как работи GPS?</button><button type="button">Какво е черна дупка?</button><button type="button">Как работи махалото?</button></div></div>
 
       <div
         id="questionSuggestions"
@@ -73,12 +87,17 @@
         hidden
       ></div>
       <div class="answer" id="answer" hidden aria-live="polite">
-        <h3 id="answerTitle">Обяснение</h3>
+        <div class="answer-heading"><h3 id="answerTitle">Обяснение</h3><span id="answerSource" class="answer-source" hidden></span></div>
         <p id="answerText"></p>
         <ol id="answerSteps"></ol>
+        <section id="answerVisualization" class="answer-visualization" aria-label="Интерактивна визуализация" hidden></section>
+        <p id="generatedNotice" class="gen-notice" hidden></p>
+        <section id="generatedExperiment" class="answer-visualization gen-panel" aria-label="Нов интерактивен експеримент" hidden></section>
+        <div id="relatedExperiment" class="related-experiment" hidden></div>
+        <div id="answerEnhancements" class="answer-plus" hidden></div>
       </div>
     </section>
-      <p class="hero-footnote">✦ Един въпрос може да отвори цял нов свят.</p>
+      <p class="hero-footnote">✦ AI може да прави грешки, проверете важната информация.</p>
     </section>
 
     <section class="stats wrap">
@@ -132,24 +151,35 @@
         <div>
           <p class="eyebrow">МИНИ ПРЕДИЗВИКАТЕЛСТВО</p>
           <h2>Провери какво <span class="accent">запомни.</span></h2>
-          <p class="muted">Един бърз въпрос — без оценки и без напрежение.</p>
+          <p class="muted">Пет кратки въпроса с обяснения. Всеки път — нова комбинация.</p>
         </div>
 
         <div class="quiz">
-          <p class="eyebrow">ВЪПРОС 1 ОТ 1</p>
-          <h3>Как се нарича разтопената скала, когато е под земята?</h3>
-          <div id="quizOptions">
-            <button type="button" data-answer="lava">Лава</button>
-            <button type="button" data-answer="magma">Магма</button>
-            <button type="button" data-answer="ash">Пепел</button>
-          </div>
+          <p class="eyebrow" id="quizCounter">ВЪПРОС 1 ОТ 5</p>
+          <h3 id="quizQuestion">Подготвям въпрос…</h3>
+          <div id="quizOptions"></div>
           <p id="quizFeedback" aria-live="polite"></p>
-          <button id="quizReset" type="button" class="plain-link" hidden>Опитай отново ↻</button>
+          <div class="quiz-bottom"><span id="quizScore" aria-live="polite">Верни отговори: 0</span><button id="quizReset" type="button" class="plain-link" hidden>Следващ въпрос →</button></div>
         </div>
       </div>
     </section>
 
     
+
+    <section class="wrap section faq-section" id="faq" aria-labelledby="faqTitle">
+      <div class="section-head">
+        <div><p class="eyebrow">ЧЕСТО ЗАДАВАНИ ВЪПРОСИ</p><h2 id="faqTitle">Нещо друго те <span class="accent">интересува?</span></h2></div>
+        <p>Ето как да използваш ExplainIt максимално добре.</p>
+      </div>
+      <div class="faq-list">
+        <details><summary>Как ExplainIt отговаря на въпросите?</summary><p>При включено генериране ExplainIt пита AI за обяснение и нов модел. При изключено генериране първо търси в готовата библиотека. Ако AI не е достъпен, показва подходящ готов отговор, когато има такъв. Под отговора виждаш откъде идва той.</p></details>
+        <details><summary>Мога ли да пробвам обяснението в експеримент?</summary><p>Да! Когато има подходящ опит, под обяснението ще видиш бутон „Отвори експеримента“. Можеш и директно да отвориш Лабораторията с 18 интерактивни модела.</p></details>
+        <details><summary>Защо понякога AI не отговаря?</summary><p>За AI-генерираните отговори е нужна работеща интернет връзка и настроена AI услуга на сървъра. Готовите обяснения и интерактивните експерименти могат да се използват и без нея.</p></details>
+        <details><summary>Може ли да има неточности?</summary><p>Да. AI може да допусне грешка, а симулациите са опростени учебни модели. За важни факти сравнявай информацията с учебник или надежден научен източник.</p></details>
+        <details><summary>Какво се случва с въпроса ми?</summary><p>В режим без генериране готовите обяснения се обработват в браузъра. Ако е необходим AI отговор, въпросът се изпраща към сървъра на сайта и използваната AI услуга. Не въвеждай лични или поверителни данни.</p></details>
+      </div>
+    </section>
+
     <section class="wrap closing">
       <div>
         <p class="eyebrow">СВЕТЪТ Е ПЪЛЕН СЪС „ЗАЩО“</p>
@@ -167,5 +197,6 @@
     <p>Създадено от любопитни умове за любопитни умове.</p>
     <small>© <span id="year"></span> ExplainIt · Учебен проект</small>
   </footer>
+  <div class="plus-toast" id="plusToast" hidden role="status" aria-live="polite"></div>
 </body>
 </html>

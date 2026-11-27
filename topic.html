@@ -8,12 +8,29 @@
   <title>Интерактивна лаборатория — ExplainIt</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="topic.css">
+  <link rel="stylesheet" href="plus.css">
+  <script src="knowledge-data.js" defer></script>
+  <script src="plus-common.js" defer></script>
   <script src="topic.js" defer></script>
+  <script src="topic-plus.js" defer></script>
+  <script src="navigation.js" defer></script>
 </head>
 <body class="lab-body">
-  <header class="header lab-header">
-    <a class="brand" href="index.html#home" aria-label="ExplainIt — начало"><span class="logo">E</span><span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span></a>
-    <nav class="topic-nav" aria-label="Главна навигация"><a href="index.html#discover">← Всички теми</a><button id="themeButton" class="theme-button" aria-label="Смени темата">☾</button></nav>
+  <header class="header">
+    <a class="brand" href="index.html#home">
+      <span class="logo">E</span>
+      <span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span>
+    </a>
+    <button class="menu-button" type="button" id="menuButton" aria-controls="nav" aria-label="Отвори меню" aria-expanded="false">☰</button>
+    <nav id="nav" aria-label="Главна навигация">
+      <a href="index.html#ask" class="nav-ask">Попитай AI ✦</a>
+      <a href="index.html#discover">Открий</a>
+      <a href="lab.html">Лаборатория</a>
+      <a class="plus-navigation" href="knowledge.html">Карта на знанията</a>
+      <a class="plus-navigation" href="discoveries.html">Моите открития</a>
+      <a href="index.html#faq">Въпроси</a>
+      <button type="button" id="themeButton" class="theme-button" aria-label="Смени темата">☾</button>
+    </nav>
   </header>
 
   <main class="wrap topic-page">
@@ -24,7 +41,7 @@
         <p class="eyebrow"><span class="dot"></span> EXPLAINIT LAB <span class="eyebrow-divider">/</span> УЧИ ЧРЕЗ ОПИТ</p>
         <h1 id="topicTitle">Тайните на <span class="accent">Вселената.</span></h1>
         <p class="topic-lead" id="topicIntro">Промени настройките, пусни симулацията и разбери какво се случва.</p>
-        <div class="lab-tags"><span><i class="tag-live-dot"></i> ЖИВА СИМУЛАЦИЯ</span><span id="topicDifficulty">НИВО 01 · ИЗСЛЕДОВАТЕЛ</span><span>НЕ Е НУЖЕН ОПИТ</span></div>
+        <div class="plus-actions" style="margin:12px 0"><button type="button" id="topicSave" class="plus-btn">☆ Запази експеримента</button></div><div class="lab-tags"><span><i class="tag-live-dot"></i> ЖИВА СИМУЛАЦИЯ</span><span id="topicDifficulty">НИВО 01 · ИЗСЛЕДОВАТЕЛ</span><span>НЕ Е НУЖЕН ОПИТ</span></div>
       </div>
       <aside class="progress-widget" aria-label="Общ напредък">
         <div class="progress-widget-top"><span>ТВОЯТ ПРОГРЕС</span><span class="progress-glyph">✳</span></div>

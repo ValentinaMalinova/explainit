@@ -1,0 +1,27 @@
+<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Карта на знанията — открий връзките между научните теми в ExplainIt."><title>Карта на знанията — ExplainIt</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="plus.css"><script src="knowledge-data.js" defer></script><script src="knowledge.js" defer></script>
+  <script src="navigation.js" defer></script>
+</head><body>
+<header class="header">
+    <a class="brand" href="index.html#home">
+      <span class="logo">E</span>
+      <span>Explain<span class="accent">It</span><small>РАЗБЕРИ СВЕТА</small></span>
+    </a>
+    <button class="menu-button" type="button" id="menuButton" aria-controls="nav" aria-label="Отвори меню" aria-expanded="false">☰</button>
+    <nav id="nav" aria-label="Главна навигация">
+      <a href="index.html#ask" class="nav-ask">Попитай AI ✦</a>
+      <a href="index.html#discover">Открий</a>
+      <a href="lab.html">Лаборатория</a>
+      <a class="plus-navigation" href="knowledge.html" aria-current="page">Карта на знанията</a>
+      <a class="plus-navigation" href="discoveries.html">Моите открития</a>
+      <a href="index.html#faq">Въпроси</a>
+      <button type="button" id="themeButton" class="theme-button" aria-label="Смени темата">☾</button>
+    </nav>
+  </header>
+<main class="wrap"><section class="plus-page-hero"><p class="eyebrow">ВСИЧКО Е СВЪРЗАНО</p><h1>Карта на <span class="accent">знанията.</span></h1><p>От една тема можеш да стигнеш до друга. Избери направление и натисни възел от картата, за да получиш обяснение в ExplainIt.</p></section>
+<div class="plus-page-toolbar"><h2 style="font-size:20px" id="selectedKnowledge">Избери направление</h2><label class="hub-search" style="padding:10px;border:1px solid var(--line);border-radius:12px"><span class="sr-only">Намери тема</span><input id="knowledgeSearch" type="search" placeholder="Търси тема..." style="background:transparent;color:var(--text);border:0;outline:0;min-width:180px"></label></div>
+<div id="knowledgeFilters" class="plus-map-legend" role="group" aria-label="Направления"></div>
+<section class="plus-map" id="knowledgeMap" aria-label="Интерактивна карта с научни теми"><svg id="knowledgeLines" viewBox="0 0 900 510" preserveAspectRatio="none" aria-hidden="true"></svg><span class="plus-map-center">ExplainIt ✦</span></section>
+<p class="plus-map-caption">Линиите показват връзка с избраното направление. На телефон темите са подредени като удобни за натискане карти. Картата е учебна навигация, а не пълна научна класификация.</p>
+<h2 style="font-size:22px">Всички теми в направлението</h2><div class="plus-knowledge" id="knowledgeAll" style="margin:18px 0 85px"></div>
+</main><footer class="footer wrap"><a href="index.html" class="brand"><span class="logo">E</span><span>Explain<span class="accent">It</span></span></a><p>С всеки въпрос откриваш нова връзка.</p></footer></body></html>

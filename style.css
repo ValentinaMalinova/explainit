@@ -215,3 +215,55 @@
 @media (max-width: 620px) {
   .discover-more { justify-content: center; margin-top: 18px; }
 }
+
+/* ExplainIt 1.7 — подобрен AI отговор, лабораторна връзка и мини тест. */
+.answer-heading { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px; }
+.answer-heading h3 { margin:0; }
+.answer-source { display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--surface);font-size:10px;font-weight:700; }
+.answer-source::before { content:'✦';color:var(--accent); }
+.related-experiment { display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px;margin-top:19px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:13px;background:color-mix(in srgb,var(--accent) 7%,var(--surface)); }
+.related-experiment>div { display:flex;flex-direction:column;gap:3px;min-width:0; }
+.related-eyebrow { font-size:9px;color:var(--accent);font-weight:800;letter-spacing:.13em;margin-bottom:3px; }
+.related-experiment strong { font:700 15px Manrope,sans-serif;color:var(--text); }
+.related-experiment small { font-size:11px;color:var(--muted); }
+.related-experiment-button { flex-shrink:0;font-size:11px;min-width:0;padding:11px 14px;white-space:nowrap; }
+.quiz-bottom { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px; }
+#quizScore { color:var(--muted);font-size:11px;font-weight:700; }
+#quizReset { color:var(--accent);font-size:12px; }
+.faq-section { padding-top:80px; }
+.faq-list { max-width:100%; }
+.faq-list summary:focus-visible { outline:2px solid var(--accent);outline-offset:3px;border-radius:6px; }
+@media(max-width:620px){.related-experiment{flex-direction:column;align-items:stretch;gap:13px}.related-experiment-button{align-self:flex-start;white-space:normal}}
+
+
+/* Единно меню на всички страници — оригиналният дизайн от index.html. */
+.header { position: relative; z-index: 30; gap: 24px; }
+.header .brand { flex-shrink: 0; }
+.header #nav { white-space: nowrap; }
+.header .theme-button, .header .menu-button { flex-shrink: 0; }
+@media (max-width: 960px) {
+  .header { min-height: 72px; }
+  .header .menu-button { display: block; }
+  .header #nav {
+    display: none;
+    position: absolute;
+    z-index: 20;
+    top: 62px;
+    right: 0;
+    left: 0;
+    padding: 17px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    box-shadow: var(--shadow);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+  .header #nav.open { display: flex; }
+  .header #nav a { padding: 4px; }
+  .header #nav .nav-ask { align-self: flex-start; padding: 10px 15px; }
+  .header #nav .theme-button { align-self: flex-start; }
+}
