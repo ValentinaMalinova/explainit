@@ -625,7 +625,7 @@ function renderAnswer(title, text, steps = [], options = {}) {
   const generated = window.ExplainItGenerated;
   generated?.clear();
   const built = options.generated && generated?.render(options.generated, {source:options.generatedSource||'ai',question:window.ExplainItCurrentQuestion,title,text,steps,savedId:options.savedId,demo:options.demo});
-  if (options.generatedNotice) generated?.message(options.generatedNotice);
+  if (options.generatedNotice) generated?.message(options.generatedNotice, options.retryExperiment ? () => showAnswer(window.ExplainItCurrentQuestion) : null);
   else if (options.generated && !built) generated?.message('Новият модел не премина проверката. Показваме наличното обяснение.');
   const visuals = window.ExplainItVisuals;
   if (visuals) {
@@ -676,6 +676,7 @@ async function showAnswer(question) {
   window.ExplainItCurrentQuestion = cleanedQuestion;
   activeRequest?.abort();
   const generate = $('#generateExperiment')?.checked === true;
+  const fallback = generate ? window.ExplainItExperiments.localFallback(cleanedQuestion) : null;
 
   // Готовата библиотека остава резервен вариант при недостъпен AI.
   const match = findBestExplanation(cleanedQuestion);
@@ -700,7 +701,7 @@ async function showAnswer(question) {
   const requestId = ++latestRequestId;
   const controller = new AbortController();
   activeRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), 55000);
   const askButton = $('#askButton');
 
   if (askButton) askButton.disabled = true;
@@ -711,9 +712,23 @@ async function showAnswer(question) {
 
     if (requestId !== latestRequestId) return;
 
-    renderAnswer(data.title, data.text, Array.isArray(data.steps) ? data.steps : [], {source: 'Отговор, генериран от AI', visualization: window.ExplainItVisualModels.sanitize(data.visualization), visualSource: 'ai', generated: generate ? data.experiment : null, generatedNotice: generate && !data.experiment ? 'AI не предостави подходящ нов модел. Обяснението остава достъпно, а готова визуализация се показва, ако има такава.' : ''});
+    const model = generate ? window.ExplainItExperiments.sanitize(data.experiment) : null;
+    const useFallback = generate && !model && fallback?.spec;
+    const localModel = Boolean(useFallback || (model && data.experimentSource === 'local'));
+    renderAnswer(data.title, data.text, Array.isArray(data.steps) ? data.steps : [], {
+      source: 'Отговор, генериран от AI',
+      visualization: window.ExplainItVisualModels.sanitize(data.visualization) || (generate ? localVisual : null),
+      visualSource: 'ai', generated: model || useFallback || null, generatedSource: localModel ? 'local' : 'ai',
+      generatedNotice: localModel ? 'AI не върна валиден експеримент. Показваме проверен резервен модел по твоя въпрос.' : generate && !model ? 'Не е получен валиден нов модел. За безопасна тема можеш да опиташ отново; някои теми нямат подходящ числов експеримент.' : '',
+      retryExperiment: generate && !model && !localModel
+    });
   } catch (error) {
     if (requestId !== latestRequestId) return;
+
+    if (fallback?.spec) {
+      renderAnswer(fallback.title, fallback.text, fallback.steps, {source:'От библиотеката на ExplainIt',generated:fallback.spec,generatedSource:'local',generatedNotice:'AI услугата е недостъпна. Показваме проверено обяснение и резервен интерактивен модел.'});
+      return;
+    }
 
     if (match) {
       renderAnswer(match.title, match.text, match.steps, {
@@ -1091,8 +1106,8 @@ function openGeneratedSnapshot(item) {
   questionInput.value = window.ExplainItCurrentQuestion;
   suggestionBox.hidden = true;
   renderAnswer(item.answer?.title || spec.title, item.answer?.text || spec.description, item.answer?.steps || [], {
-    source: item.demo ? 'Готова демонстрация без AI' : 'Запазен AI експеримент', generated:spec,
-    generatedSource:item.id ? 'saved' : 'demo', demo:item.demo===true,savedId:item.id
+    source: item.demo ? 'Готова демонстрация без AI' : item.local ? 'Запазен резервен експеримент' : 'Запазен AI експеримент', generated:spec,
+    generatedSource:item.local ? 'local' : item.id ? 'saved' : 'demo', demo:item.demo===true,savedId:item.id
   });
   return true;
 }

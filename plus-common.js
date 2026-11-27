@@ -9,7 +9,7 @@
   function put(item){
     if(!item||!item.id||!item.title)return false;
     const trimmed={id:String(item.id).slice(0,350),kind:item.kind==='experiment'?'experiment':'answer',title:String(item.title).slice(0,180),question:String(item.question||'').slice(0,300),text:String(item.text||'').slice(0,1300),steps:Array.isArray(item.steps)?item.steps.slice(0,5).map(x=>String(x).slice(0,450)):[],url:String(item.url||'').slice(0,350),added:new Date().toISOString()};
-    if(item.generated){const spec=window.ExplainItExperiments?.sanitize(item.generated);if(!spec)return false;trimmed.generated=spec;trimmed.demo=item.demo===true;const a=item.answer||{};trimmed.answer={title:String(a.title||item.title).slice(0,160),text:String(a.text||item.text||'').slice(0,1500),steps:Array.isArray(a.steps)?a.steps.slice(0,5).map(x=>String(x).slice(0,400)):[]};}
+    if(item.generated){const spec=window.ExplainItExperiments?.sanitize(item.generated);if(!spec)return false;trimmed.generated=spec;trimmed.demo=item.demo===true;trimmed.local=item.local===true;const a=item.answer||{};trimmed.answer={title:String(a.title||item.title).slice(0,160),text:String(a.text||item.text||'').slice(0,1500),steps:Array.isArray(a.steps)?a.steps.slice(0,5).map(x=>String(x).slice(0,400)):[]};}
     return write([trimmed,...read().filter(x=>x.id!==trimmed.id)]);
   }
   function remove(id){return write(read().filter(x=>x.id!==id));}

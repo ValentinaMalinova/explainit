@@ -4,3 +4,6 @@
 /* A generated experiment must not be cut off inside the old 480px answer scroller. */
 .hero-ask .answer:has(.gen-panel:not([hidden])){max-height:none;overflow:visible}
 .hero-ask .gen-mode input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;min-height:0;padding:0;margin:0;appearance:auto}
+
+/* Keep the response and any experiment fully visible without a nested scrollbar. */
+.hero-ask .answer{max-height:none;overflow:visible}.gen-retry{display:block;margin-top:8px}
