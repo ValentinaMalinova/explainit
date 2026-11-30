@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://explainit-topaz.vercel.app/sitemap.xml
