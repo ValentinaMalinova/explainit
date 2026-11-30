@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="bg">
 <head>
@@ -46,7 +45,7 @@
         <p class="intro">От космоса до ежедневните загадки — ExplainIt ти помага да разбираш сложните неща по лесен и интересен начин.</p>
 
       </div>
-      <div class="planet-scene" aria-label="Декоративна илюстрация на планета">
+      <div class="planet-scene" aria-hidden="true">
         <div class="orbit orbit1"></div>
         <div class="orbit orbit2"></div>
         <div class="orbit orbit3"></div>
@@ -100,7 +99,8 @@
       <p class="hero-footnote">✦ Един въпрос може да отвори цял нов свят.</p>
     </section>
 
-    <section class="stats wrap">
+    <section class="stats wrap" aria-labelledby="statsTitle">
+      <h2 id="statsTitle" class="sr-only">Основни предимства на ExplainIt</h2>
       <div><b>01</b><span>Ясни обяснения</span></div>
       <div><b>02</b><span>Интерактивни опити</span></div>
       <div><b>03</b><span>Любопитни открития</span></div>
@@ -116,26 +116,26 @@
       </div>
 
       <div class="topic-grid">
-        <button class="topic-card" type="button" data-topic="space" data-question="Какво е черна дупка?">
+        <a class="topic-card" href="#ask" data-topic="space" data-question="Какво е черна дупка?">
           <div class="topic-art space-art"><div class="black-hole"></div><span>✦</span></div>
           <small>КОСМОС　↗</small>
           <h3>Тайните на Вселената</h3>
           <p>Черни дупки, звезди и далечни галактики.</p>
-        </button>
+        </a>
 
-        <button class="topic-card" type="button" data-topic="earth" data-question="Как работи вулканът?">
+        <a class="topic-card" href="#ask" data-topic="earth" data-question="Как работи вулканът?">
           <div class="topic-art volcano-art"><div class="mountain"></div><span class="smoke"></span></div>
           <small>ЗЕМЯ　↗</small>
           <h3>Нашата жива планета</h3>
           <p>Вулкани, земетресения и силите под краката ни.</p>
-        </button>
+        </a>
 
-        <button class="topic-card" type="button" data-topic="tech" data-question="Как работи GPS?">
+        <a class="topic-card" href="#ask" data-topic="tech" data-question="Как работи GPS?">
           <div class="topic-art tech-art"><div class="phone"><span>●</span></div><i></i></div>
           <small>ТЕХНОЛОГИИ　↗</small>
           <h3>Технологии около нас</h3>
           <p>Как телефонът знае къде се намираш?</p>
-        </button>
+        </a>
       </div>
       <div class="discover-more">
         <a class="button more-experiments-button" href="lab.html">
