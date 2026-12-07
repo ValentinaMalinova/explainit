@@ -6,7 +6,7 @@
   const topicList=window.ExplainItTopics||[];
   const container=$('#answerEnhancements');
   if(!container||!store)return;
-  let active=null,renderVersion=0,quizVersion=0;
+  let active=null,originalAnswer=null,renderVersion=0,quizVersion=0,modeVersion=0;
   const examples=[
     'Например, когато отвориш навигацията, телефонът сравнява сигнали от няколко GPS спътника, за да постави точка върху картата.',
     'При залез слънчевата светлина преминава през повече въздух. Голяма част от синята светлина се разсейва по пътя и небето близо до Слънцето изглежда по-червено.',
@@ -82,47 +82,39 @@
     if(isAI)root.append(el('p','plus-source-note','⚠ Този отговор е генериран от AI и може да съдържа неточности.'));
   }
   function refreshSave(){const b=$('#plusSave');if(!active||!b)return;const added=store.has(answerId(active.question));b.textContent=added?'★ Запазено':'☆ Запази';b.setAttribute('aria-pressed',String(added));}
-  function showMode(mode){
-    if(!active)return;const original=active;const version=renderVersion;
+  function displayMode(item){
+    active=item;
+    $('#answerTitle').textContent=item.title;
+    $('#answerText').textContent=item.text;
+    $('#answerSteps').replaceChildren(...item.steps.map(step=>el('li','',step)));
+    const source=$('#answerSource');source.textContent=item.source;source.hidden=!item.source;
+    quizVersion++;$('#plusQuiz').hidden=true;$('#plusQuiz').replaceChildren();
+    renderSources(item.topic,item.source.includes('AI'));
+    $('#answerTitle').scrollIntoView({behavior:'smooth',block:'center'});
+  }
+  async function showMode(mode){
+    if(!originalAnswer)return;
+    const original=originalAnswer,version=renderVersion,request=++modeVersion;
+    const current=()=>version===renderVersion&&request===modeVersion;
     container.querySelectorAll('[data-explain]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.explain===mode)));
-    const panel=$('#plusModePanel');panel.replaceChildren();
-    if(mode==='simple'){panel.hidden=true;return;}
-    panel.hidden=false;
-    const newLocal=window.ExplainItVisualModels?.offline.find(item=>item.title===original.title && original.source.includes('библиотеката'));
-    if(original.topic||newLocal){
-      if(mode==='example'){
-        panel.append(el('p','',original.topic?examples[original.topic.id]:window.ExplainItVisualModels.examples[newLocal.visualId]));
-        panel.append(el('p','plus-meta','Пример от библиотеката на ExplainIt · работи и без интернет'));
-      }else{
-        panel.append(el('p','',original.text));
-        original.steps.forEach((step,i)=>panel.append(el('p','',`${i+1}. ${step}`)));
-        panel.append(el('p','plus-meta','Допълнителни стъпки от библиотеката на ExplainIt.'));
-      }
-      const generate=el('button','plus-btn','✦ Генерирай нов вариант с AI');
-      generate.type='button';
-      generate.addEventListener('click',async()=>{
-        generate.disabled=true;generate.textContent='AI подготвя нов вариант…';
-        try{
-          const data=await requestAI(mode,original.question,`${original.title}\n${original.text}\n${original.steps.join('\n')}`);
-          if(version!==renderVersion||!active||active.question!==original.question)return;
-          panel.replaceChildren();panel.append(el('p','',data.text||'Няма получен текст.'));
-          (data.steps||[]).forEach((step,i)=>panel.append(el('p','',`${i+1}. ${step}`)));
-          panel.append(el('p','plus-meta','Генерирано от AI · възможни са неточности'));
-        }catch{
-          if(version!==renderVersion)return;
-          generate.disabled=false;generate.textContent='✦ Опитай отново с AI';
-          status('AI не е достъпен. Библиотечният вариант остава наличен.');
-        }
-      });
-      panel.append(generate);return;
+    const panel=$('#plusModePanel');panel.replaceChildren();panel.hidden=true;
+    if(mode==='simple'){displayMode(original);return;}
+    const newLocal=window.ExplainItVisualModels?.offline.find(item=>item.title===original.title&&original.source.includes('библиотеката'));
+    const example=original.topic?examples[original.topic.id]:newLocal?window.ExplainItVisualModels.examples[newLocal.visualId]:null;
+    if(mode==='example'&&example){displayMode({...original,text:example,steps:[],source:'Пример от библиотеката на ExplainIt'});return;}
+    $('#answerText').textContent='Генерирам ново обяснение…';$('#answerSteps').replaceChildren();
+    $('#answerTitle').scrollIntoView({behavior:'smooth',block:'center'});
+    try{
+      const data=await requestAI(mode,original.question,`${original.title}\n${original.text}\n${original.steps.join('\n')}`);
+      if(!current())return;
+      if(typeof data.text!=='string'||!data.text.trim())throw Error('Empty answer');
+      displayMode({...original,title:data.title||original.title,text:data.text,steps:Array.isArray(data.steps)?data.steps.filter(x=>typeof x==='string'):[],source:'Отговор, генериран от AI'});
+    }catch{
+      if(!current())return;
+      displayMode(original);
+      container.querySelectorAll('[data-explain]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.explain==='simple')));
+      status('AI не е достъпен. Върнахме оригиналното обяснение.');
     }
-    panel.append(el('p','', 'Генерирам ново обяснение…'));
-    requestAI(mode,original.question,`${original.title}\n${original.text}\n${original.steps.join('\n')}`).then(data=>{
-      if(version!==renderVersion||!active||active.question!==original.question)return;
-      panel.replaceChildren();panel.append(el('p','',data.text||'Няма получен текст.'));
-      (data.steps||[]).forEach((step,i)=>panel.append(el('p','',`${i+1}. ${step}`)));
-      panel.append(el('p','plus-meta','Ново обяснение, генерирано от AI · провери важните факти'));
-    }).catch(()=>{if(version!==renderVersion)return;panel.replaceChildren();panel.append(el('p','', 'AI услугата не е достъпна. Оригиналният отговор остава горе, а за по-подробни стъпки можеш да използваш Лабораторията.'));});
   }
   function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
   function localQuiz(item){
@@ -164,10 +156,11 @@
   });
   createTemplate();
   window.ExplainItPlus={render({title,text,steps,options,question}){
-    renderVersion++;quizVersion++;const valid=title!=='Мисля…'&&title!=='Нещо се обърка'&&!!text;
-    container.hidden=!valid;if(!valid){active=null;return;}
+    renderVersion++;quizVersion++;modeVersion++;const valid=title!=='Мисля…'&&title!=='Нещо се обърка'&&!!text;
+    container.hidden=!valid;if(!valid){active=null;originalAnswer=null;return;}
     const topic=store.findTopic(title);
     active={title,text,steps:Array.isArray(steps)?steps:[],question:question||title,topic,source:options.source||''};
+    originalAnswer=active;
     $('#plusQuiz').hidden=true;$('#plusQuiz').replaceChildren();$('#plusModePanel').hidden=true;
     container.querySelectorAll('[data-explain]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.explain==='simple')));
     refreshSave();renderTopicLinks(topic);renderSources(topic,active.source.includes('генериран'));
