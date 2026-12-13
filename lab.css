@@ -13,3 +13,254 @@
   .lab-hub-header .lab-hub-nav a[href="index.html#discover"]{display:none}
   .lab-hub-header .lab-hub-nav .theme-button{align-self:center;flex-shrink:0}
 }
+
+
+/* ======================================================
+   EXPLAINIT — ОБРАЗОВАТЕЛНИ ПАНЕЛИ
+   ====================================================== */
+
+.lab-learning {
+  margin: 22px 0 18px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--bg);
+  animation: lab-learning-appear 0.35s ease;
+}
+
+
+/* Заглавна част */
+
+.lab-learning-heading {
+  max-width: 800px;
+}
+
+.lab-learning-label {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.lab-learning-heading h3 {
+  font-size: clamp(23px, 3vw, 32px);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.2;
+  color: var(--text);
+  margin: 10px 0 15px;
+}
+
+.lab-learning-intro {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.85;
+  margin: 0;
+}
+
+
+/* Решетка с обясненията */
+
+.lab-learning-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 25px;
+}
+
+
+/* Отделни образователни карти */
+
+.lab-learning-card {
+  position: relative;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.lab-learning-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--accent),
+    var(--line) 45%
+  );
+  transform: translateY(-2px);
+}
+
+
+/* Номера на картите */
+
+.lab-learning-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+
+/* Заглавия */
+
+.lab-learning-card h4 {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0 0 11px;
+}
+
+
+/* Текст */
+
+.lab-learning-card p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+
+/* Формула */
+
+.lab-learning-card:nth-child(2) {
+  border-left: 3px solid var(--accent);
+}
+
+
+/* Самостоятелна задача */
+
+.lab-learning-card:nth-child(4) {
+  background: color-mix(
+    in srgb,
+    var(--accent) 5%,
+    var(--surface)
+  );
+}
+
+.lab-learning-card:nth-child(4) h4 {
+  color: var(--accent);
+}
+
+
+/* Ограничения на модела */
+
+.lab-learning-notice {
+  display: block;
+  margin-top: 18px;
+  padding: 17px 19px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid #e6b96b;
+  border-radius: 9px;
+}
+
+.lab-learning-notice strong {
+  display: block;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 7px;
+}
+
+.lab-learning-notice p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+
+/* Плавно появяване */
+
+@keyframes lab-learning-appear {
+
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+}
+
+
+/* ======================================================
+   МОБИЛНА ВЕРСИЯ
+   ====================================================== */
+
+@media (max-width: 700px) {
+
+  .lab-learning {
+    margin-top: 17px;
+    padding: 18px;
+    border-radius: 12px;
+  }
+
+  .lab-learning-heading h3 {
+    font-size: 24px;
+  }
+
+  .lab-learning-intro {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .lab-learning-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .lab-learning-card {
+    padding: 17px;
+  }
+
+  .lab-learning-card h4 {
+    font-size: 14px;
+  }
+
+  .lab-learning-card p {
+    font-size: 12px;
+  }
+
+  .lab-learning-notice {
+    padding: 14px;
+  }
+
+}
+
+
+/* Достъпност */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .lab-learning {
+    animation: none;
+  }
+
+  .lab-learning-card {
+    transition: none;
+  }
+
+  .lab-learning-card:hover {
+    transform: none;
+  }
+
+}
