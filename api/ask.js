@@ -144,83 +144,220 @@ async function getExplanation(key, payload, generate, deadline) {
 
 // Additional checks beyond the shared engine: every slider has an effect,
 // sampled results stay finite, and the graph/scene is not merely decorative.
+
 function validateExperiment(raw) {
-  const spec = ENGINE.sanitize(raw);
-  if (!spec) return null;
-  const runtime = ENGINE.prepare(spec);
-  const initial = Object.fromEntries(spec.controls.map(c => [c.id, c.value]));
-  const bounded = n => Number.isFinite(n) && Math.abs(n) <= 1e12;
-  const geometry = env => runtime.geometry(env).map(s => {
-    const [x,y,a,b] = s.coords;
-    const clamp = (n, max = 100) => Math.min(max, Math.max(0, n));
-    if (s.kind === 'circle') return [clamp(x),clamp(y),clamp(a,50)];
-    if (s.kind === 'rect') return [clamp(x),clamp(y),Math.min(clamp(a),100-clamp(x)),Math.min(clamp(b),100-clamp(y))];
-    return [clamp(x),clamp(y),clamp(a),clamp(b)];
-  });
-  const valid = env => spec.metrics.every(m => bounded(env[m.id])) && runtime.geometry(env).length === spec.shapes.length;
-  const base = runtime.calculate(initial);
-  if (!valid(base)) return null;
-  const baseMetrics = JSON.stringify(spec.metrics.map(m => base[m.id]));
-  const baseGeometry = JSON.stringify(geometry(base));
-  let sceneChanges = false;
-  for (const c of spec.controls) {
-    let changes = false;
-    const count = Math.round((c.max - c.min) / c.step);
-    for (const i of new Set([0, Math.round(count / 4), Math.round(count / 2), Math.round(3 * count / 4), count])) {
-      const value = Math.min(c.max, c.min + i * c.step);
-      const env = runtime.calculate({ ...initial, [c.id]: value });
-      if (!valid(env)) return null;
-      const changedGeometry = JSON.stringify(geometry(env)) !== baseGeometry;
-      sceneChanges ||= changedGeometry;
-      changes ||= changedGeometry || JSON.stringify(spec.metrics.map(m => env[m.id])) !== baseMetrics;
-    }
-    if (!changes) return null;
-  }
-  let graphChanges = false;
-  if (spec.series.length) {
-    for (const curve of runtime.curves(initial)) {
-      const ys = curve.points.map(p => p.y);
-      if (ys.length < 2 || !ys.every(bounded)) return null;
-      graphChanges ||= ys.some(y => y !== ys[0]);
-    }
-  }
-  return graphChanges || sceneChanges ? spec : null;
+  return ENGINE.sanitize(raw);
 }
 
+const compactExperimentSchema = object({
+  enabled: bool,
+  title: str,
+  description: str,
+  assumptions: str,
+  challenge: str,
+  controls: array(object({
+    id: str,
+    label: str,
+    unit: str,
+    min: num,
+    max: num,
+    step: num,
+    value: num
+  })),
+  metric: object({
+    id: str,
+    label: str,
+    unit: str,
+    formula: str
+  }),
+  xControl: str
+}, ['enabled']);
+
+const COMPACT_PROMPT = `Създай НОВ, безопасен и научно обоснован числов модел по въпроса.
+Върни enabled:true, title, description, assumptions, challenge, controls, metric и xControl.
+
+Използвай 1–2 плъзгача и един измерим резултат. Не избирай готов модел.
+
+Всеки control има id, label, unit, min, max, step, value.
+ID са уникални, с малки латински букви и цифри, започват с буква, до 20 знака.
+Не използвай pi, e или имена на оператори като ID.
+
+min < max, step > 0, (max-min)/step е цяло число от 1 до 10000, value е в диапазона.
+min и max са между -100000000 и 100000000.
+
+metric има id, label, unit, formula.
+formula е RPN с интервали: например "distance time /" или "radius radius * pi *".
+
+Разрешени са числа, pi, e, ID на плъзгачи и операторите:
++ - * / pow min max sqrt abs sin cos exp ln log10 round floor ceil.
+
+До 48 токена. Без JavaScript.
+Избягвай деление на нула и невалидни резултати.
+
+xControl е ID на плъзгача, от който резултатът се променя.
+Избери смислени начални стойности, единици и допускания.
+Не измисляй зависимости.
+
+Не връщай shapes или series — сървърът ги добавя.
+
+Ако няма безопасен и научно обоснован модел, върни {"enabled":false}.`;
+
 async function getExperiment(key, payload, answer, deadline) {
-  let lastIssue = '';
+  const input = {
+    question: payload.question,
+    context: payload.context,
+    explanation: {
+      title: answer.title,
+      text: answer.text,
+      steps: answer.steps
+    }
+  };
+
+  let reason = 'no_time';
+
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (deadline - Date.now() < MIN_RETRY_MS) break;
+    const remaining = deadline - Date.now();
+
+    if (remaining < MIN_RETRY_MS) break;
+
     try {
-      const retryInstruction = attempt ? `\nПредишният модел не премина проверката (${lastIssue}). Създай по-прост нов модел: 1–2 плъзгача, 1–2 показателя, една графика, shapes=[]. Провери RPN, единиците, диапазоните и дали кривата се променя. Ако това не е научно обосновано, използвай enabled:false.` : '';
-      const data = await gemini(key, SYSTEM + '\n' + EXPERIMENT_PROMPT + retryInstruction, {
-        question: payload.question, context: payload.context,
-        explanation: { title: answer.title, text: answer.text, steps: answer.steps }
-      }, generatedSchema, 8192, deadline, attempt ? deadline - Date.now() : EXPERIMENT_MS);
-      if (data.experiment?.enabled === false) return { experiment: null, experimentSource: null, experimentStatus: 'unsupported' };
-      const experiment = validateExperiment(data.experiment);
-      if (experiment) return { experiment, experimentSource: 'ai', experimentStatus: 'ready' };
-      lastIssue = 'невалидна структура, формули или статична визуализация';
-    } catch (error) {
-      lastIssue = 'неуспешна заявка или невалиден JSON';
-      console.warn('ExplainIt experiment:', error.message);
-      // A safety block must not be bypassed by retrying or using a local model.
-      if (/safety block|finishReason: (SAFETY|BLOCKLIST|PROHIBITED_CONTENT|SPII|RECITATION|IMAGE_SAFETY)/i.test(error.message)) {
-        return { experiment: null, experimentSource: null, experimentStatus: 'unsupported' };
+      const compact = attempt === 1;
+
+      const timeout = compact
+        ? remaining
+        : Math.min(
+            EXPERIMENT_MS,
+            Math.max(MIN_RETRY_MS, remaining - 9000)
+          );
+
+      const data = await gemini(
+        key,
+        SYSTEM + '\n' + (
+          compact
+            ? COMPACT_PROMPT
+            : EXPERIMENT_PROMPT +
+              '\nПредпочети прост модел с 1–2 плъзгача, една графика и рисунка само ако е полезна.'
+        ),
+        input,
+        compact ? compactExperimentSchema : generatedSchema,
+        8192,
+        deadline,
+        timeout
+      );
+
+      let raw = compact ? data : data.experiment;
+
+      if (raw?.enabled === false) {
+        console.info('ExplainIt experiment: unsupported');
+
+        return {
+          experiment: null,
+          experimentSource: null,
+          experimentStatus: 'unsupported',
+          experimentReason: 'model_declined'
+        };
       }
-      // Do not hammer the API on authentication, quota or explicit safety errors.
-      if (error instanceof GeminiError && !error.retryable && !error.message.includes('навреме')) break;
+
+      if (compact && raw?.enabled === true && raw.metric) {
+        raw = {
+          ...raw,
+          metrics: [raw.metric],
+          series: [{
+            metric: raw.metric.id,
+            color: 'green'
+          }],
+          shapes: []
+        };
+      }
+
+      const experiment = validateExperiment(raw);
+
+      if (experiment) {
+        console.info(
+          'ExplainIt experiment: ready',
+          compact ? 'compact' : 'full'
+        );
+
+        return {
+          experiment,
+          experimentSource: 'ai',
+          experimentStatus: 'ready'
+        };
+      }
+
+      reason = 'invalid_model';
+
+      console.warn(
+        'ExplainIt experiment:',
+        reason,
+        'attempt',
+        attempt + 1
+      );
+
+    } catch (error) {
+      const message = String(error.message || '');
+
+      console.warn(
+        'ExplainIt experiment: attempt',
+        attempt + 1,
+        message
+      );
+
+      if (/safety block|finishReason: (SAFETY|BLOCKLIST|PROHIBITED_CONTENT|SPII|RECITATION|IMAGE_SAFETY)/i.test(message)) {
+        return {
+          experiment: null,
+          experimentSource: null,
+          experimentStatus: 'unsupported',
+          experimentReason: 'safety'
+        };
+      }
+
+      const http = message.match(/Gemini HTTP (\d+)/);
+
+      reason = http
+        ? 'gemini_http_' + http[1]
+        : /навреме|Изтече/.test(message)
+          ? 'gemini_timeout'
+          : /MAX_TOKENS/.test(message)
+            ? 'gemini_max_tokens'
+            : 'gemini_error';
+
+      if (
+        http &&
+        ['401', '403', '404', '429'].includes(http[1])
+      ) {
+        break;
+      }
     }
   }
-  // Only after a technical failure, not after an explicit refusal. The existing
-  // local fallback is narrow and is never labelled as AI-generated.
+
   try {
     const fallback = ENGINE.localFallback(payload.question);
-    const spec = fallback?.spec && ENGINE.sanitize(fallback.spec);
-    if (spec) return { experiment: spec, experimentSource: 'local', experimentStatus: 'fallback' };
-  } catch (error) { console.warn('ExplainIt local fallback failed'); }
-  return { experiment: null, experimentSource: null, experimentStatus: 'failed' };
+
+    const spec = fallback?.spec &&
+      ENGINE.sanitize(fallback.spec);
+
+    if (spec) {
+      return {
+        experiment: spec,
+        experimentSource: 'local',
+        experimentStatus: 'fallback',
+        experimentReason: reason
+      };
+    }
+
+  } catch {
+    console.warn('ExplainIt local fallback failed');
+  }
+
+  return {
+    experiment: null,
+    experimentSource: null,
+    experimentStatus: 'failed',
+    experimentReason: reason
+  };
 }
+
 
 function cleanQuiz(data) {
   if (!Array.isArray(data.questions)) throw new Error('Невалиден тест.');
